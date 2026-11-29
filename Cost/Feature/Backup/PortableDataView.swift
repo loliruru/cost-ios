@@ -7,9 +7,7 @@ import UniformTypeIdentifiers
 struct PortableDataView: View {
     @Bindable var model: PortableDataViewModel
     @State private var password = ""
-    @State private var importKind = PortableDataKind.csv
-    @State private var showingImporter = false
-    @State private var selectedImport: (url: URL, kind: PortableDataKind)?
+    @State private var importPresenter = PortableImportPresenter()
     @State private var showingConfirmation = false
     @State private var exportDocument: PortableExportDocument?
     @State private var showingExporter = false
@@ -46,11 +44,10 @@ struct PortableDataView: View {
         .disabled(model.busy || exportDocument != nil)
         .navigationTitle("导入与备份")
         .costNavigationChrome()
-        .sheet(isPresented: $showingImporter, onDismiss: prepareSelectedImport) {
-            PortableImportPicker(contentTypes: importKind == .csv ? [.commaSeparatedText] : [.data]) { url in
-                selectedImport = url.map { ($0, importKind) }
-                showingImporter = false
-            }
+        .background {
+            PortableImportAnchor(presenter: importPresenter)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
         .fileExporter(isPresented: $showingExporter, item: exportDocument,
                       contentTypes: exportDocument.map { [$0.contentType] } ?? []) { result in
@@ -88,16 +85,15 @@ struct PortableDataView: View {
     }
 
     private func startImport(_ kind: PortableDataKind) {
-        importKind = kind
-        showingImporter = true
-    }
-
-    private func prepareSelectedImport() {
-        guard let selection = selectedImport else { return }
-        selectedImport = nil
-        let secret = takePassword(for: selection.kind)
-        Task {
-            showingConfirmation = await model.prepare(selection.url, kind: selection.kind, password: secret)
+        let contentTypes: [UTType] = kind == .csv ? [.commaSeparatedText] : [.data]
+        let opened = importPresenter.open(contentTypes: contentTypes) { url in
+            let secret = takePassword(for: kind)
+            Task {
+                showingConfirmation = await model.prepare(url, kind: kind, password: secret)
+            }
+        }
+        if !opened {
+            model.error = "无法打开文件选择器。请重试。"
         }
     }
 
@@ -119,39 +115,54 @@ struct PortableDataView: View {
     }
 }
 
-private struct PortableImportPicker: UIViewControllerRepresentable {
-    let contentTypes: [UTType]
-    let onSelection: @MainActor (URL?) -> Void
+private struct PortableImportAnchor: UIViewControllerRepresentable {
+    let presenter: PortableImportPresenter
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onSelection: onSelection)
+    func makeUIViewController(context: Context) -> PortableImportPresenter {
+        presenter
     }
 
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+    func updateUIViewController(_ presenter: PortableImportPresenter, context: Context) {}
+}
+
+@MainActor
+private final class PortableImportPresenter: UIViewController, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+    private var onSelection: (@MainActor (URL) -> Void)?
+
+    func open(contentTypes: [UTType], onSelection: @escaping @MainActor (URL) -> Void) -> Bool {
+        guard viewIfLoaded?.window != nil, presentedViewController == nil, self.onSelection == nil else { return false }
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
         picker.allowsMultipleSelection = false
         picker.shouldShowFileExtensions = true
-        picker.delegate = context.coordinator
-        return picker
+        picker.delegate = self
+        picker.presentationController?.delegate = self
+        self.onSelection = onSelection
+        present(picker, animated: true)
+        return true
     }
 
-    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
-
-    @MainActor
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        private let onSelection: @MainActor (URL?) -> Void
-
-        init(onSelection: @escaping @MainActor (URL?) -> Void) {
-            self.onSelection = onSelection
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        let selection = onSelection
+        onSelection = nil
+        guard let selection, let url = urls.first else { return }
+        // Let the native picker finish closing before requesting a SwiftUI preview.
+        if controller.isBeingDismissed, let transition = controller.transitionCoordinator,
+           transition.animate(alongsideTransition: nil, completion: { _ in selection(url) }) {
+            return
         }
-
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            onSelection(urls.first)
+        if controller.presentingViewController != nil {
+            controller.dismiss(animated: true) { selection(url) }
+        } else {
+            selection(url)
         }
+    }
 
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            onSelection(nil)
-        }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        onSelection = nil
+    }
+
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        onSelection = nil
     }
 }
 
