@@ -143,6 +143,14 @@ jobs:
           python3 scripts/verify_ipa.py build/Cost-unsigned.ipa --output build/ipa-verification.json
           shasum -a 256 build/Cost-unsigned.ipa > build/Cost-unsigned.ipa.sha256
 
+      - name: Collect simulator crash reports
+        if: failure()
+        run: |
+          reports="$HOME/Library/Logs/DiagnosticReports"
+          if [ -d "$reports" ]; then
+            find "$reports" -maxdepth 2 -name 'Cost-*.ips' -type f -exec cp {} build/logs/ \;
+          fi
+
       - name: Upload unsigned IPA
         id: ipa
         uses: actions/upload-artifact@v7
