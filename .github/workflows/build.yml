@@ -117,7 +117,7 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages \
             -disableAutomaticPackageResolution \
             -parallel-testing-enabled NO \
-            -only-testing:CostUITests/LedgerUITests/testCSVAndBackupExportsPresentAndCancelTheSystemSaveDialog \
+            -only-testing:CostUITests/LedgerUITests/testCSVAndBackupExportsSaveThroughSystemDialog \
             -resultBundlePath build/results/CostUITests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/logs/ui-tests.log

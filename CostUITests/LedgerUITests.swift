@@ -95,7 +95,7 @@ final class LedgerUITests: XCTestCase {
     }
 
     @MainActor
-    func testCSVAndBackupExportsPresentAndCancelTheSystemSaveDialog() {
+    func testCSVAndBackupExportsSaveThroughSystemDialog() {
         let app = launch()
         app.tabBars.buttons["设置"].tap()
         let link = app.buttons["settings.portable"]
@@ -108,16 +108,24 @@ final class LedgerUITests: XCTestCase {
         for export in [csv, app.buttons["portable.export.backup"]] {
             reveal(export, in: app)
             export.tap()
-            let cancel = app.buttons.matching(NSPredicate(
-                format: "identifier == %@ OR label IN %@", "CancelButton", ["取消", "Cancel", "关闭", "Close"]
-            )).firstMatch
             // Files launches its remote browser on demand and can outlast the usual in-app UI wait.
-            XCTAssertTrue(cancel.waitForExistence(timeout: 45), app.debugDescription)
-            cancel.tap()
-            XCTAssertTrue(cancel.waitForNonExistence(timeout: 20))
+            let filename = app.textFields["DOCPicker.filenameTextField"]
+            XCTAssertTrue(filename.waitForExistence(timeout: 45), app.debugDescription)
+            let original = filename.value as? String ?? ""
+            XCTAssertFalse(original.isEmpty)
+            filename.tap()
+            let uniqueName = "CostUITest-\(UUID().uuidString.prefix(8))"
+            filename.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count) + uniqueName)
+
+            let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["保存", "存储", "Save"])).firstMatch
+            XCTAssertTrue(save.waitForExistence(timeout: 10), app.debugDescription)
+            save.tap()
+            XCTAssertTrue(filename.waitForNonExistence(timeout: 25))
+            let status = app.staticTexts["portable.status"]
+            XCTAssertTrue(status.waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertEqual(status.label, "文件已导出。")
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: export)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
-            XCTAssertFalse(app.staticTexts["portable.status"].exists)
             XCTAssertFalse(app.alerts["操作失败"].exists)
         }
 
