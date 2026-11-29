@@ -55,8 +55,7 @@ struct PortableDataView: View {
             }
         }
         .fileExporter(isPresented: $showingExporter, item: exportDocument,
-                      contentTypes: exportDocument.map { [$0.contentType] } ?? [],
-                      defaultFilename: exportDocument?.url.deletingPathExtension().lastPathComponent) { result in
+                      contentTypes: exportDocument.map { [$0.contentType] } ?? []) { result in
             finishExport(result)
         } onCancellation: {
             finishExport(nil)
@@ -123,9 +122,13 @@ private struct PortableExportDocument: Transferable {
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .commaSeparatedText) { (document: Self) in
             SentTransferredFile(document.url)
-        }.exportingCondition { $0.kind == .csv }
+        }
+        .suggestedFileName { $0.kind.fileName }
+        .exportingCondition { $0.kind == .csv }
         FileRepresentation(exportedContentType: backupType) { (document: Self) in
             SentTransferredFile(document.url)
-        }.exportingCondition { $0.kind == .backup }
+        }
+        .suggestedFileName { $0.kind.fileName }
+        .exportingCondition { $0.kind == .backup }
     }
 }
