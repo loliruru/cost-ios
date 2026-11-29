@@ -55,9 +55,13 @@ final class PortableDataViewModel {
         catch { show(error); return nil }
     }
 
-    func finishExport(_ url: URL, saved: Bool) async {
+    func finishExport(_ url: URL, result: Result<URL, Error>?) async {
         await repository.discardExport(url)
-        if saved { status = "文件已导出。" }
+        switch result {
+        case .success: status = "文件已导出。"
+        case .failure(let error): show(error)
+        case nil: break
+        }
     }
 
     func prepare(_ url: URL, kind: PortableDataKind, password: String) async -> Bool {

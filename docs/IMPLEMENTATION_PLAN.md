@@ -137,6 +137,8 @@ Cost CSV 固定编码及 context_json、冲突原子合并；COSTBK01 ZIP/encryp
 
 2026-11-22 用户将 Phase 8 标记为通过并批准 Phase 9。真机 Files 操作与 Android 应用双向互导未测试。
 
+2026-11-29 收到 CSV 和完整备份点击导出时闪退的报告。两项导出改用 SwiftUI 系统保存面板，传递已生成的文件。补充点击导出并取消的 UI 回归用例。Windows 静态检查通过，Xcode 测试与真机保存待验证。
+
 ## Phase 9 — Glass 与 UI 精修
 
 支持 iOS 26 SDK 的工具链、原生 glassEffect 与 iOS 18 fallback、Light/Dark、Dynamic Type、SF Symbols、App 图标、触觉、动效、VoiceOver 全路径。材质只用于控制层，先有界假数据样例再接业务。

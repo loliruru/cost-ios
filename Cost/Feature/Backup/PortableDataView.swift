@@ -1,6 +1,7 @@
+import CoreTransferable
+import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
-import UIKit
 
 struct PortableDataView: View {
     @Bindable var model: PortableDataViewModel
@@ -8,7 +9,8 @@ struct PortableDataView: View {
     @State private var importKind = PortableDataKind.csv
     @State private var showingImporter = false
     @State private var showingConfirmation = false
-    @State private var exportDocument: ExportDocument?
+    @State private var exportDocument: PortableExportDocument?
+    @State private var showingExporter = false
 
     var body: some View {
         Form {
@@ -39,7 +41,7 @@ struct PortableDataView: View {
             if model.busy { ProgressView("正在处理文件…") }
             if let status = model.status { Text(status).accessibilityIdentifier("portable.status") }
         }
-        .disabled(model.busy)
+        .disabled(model.busy || exportDocument != nil)
         .navigationTitle("导入与备份")
         .costNavigationChrome()
         .fileImporter(isPresented: $showingImporter, allowedContentTypes: importKind == .csv ? [.commaSeparatedText] : [.data]) { result in
@@ -52,12 +54,12 @@ struct PortableDataView: View {
                 if (failure as NSError).code != NSUserCancelledError { model.error = "无法打开所选文件。" }
             }
         }
-        .sheet(item: $exportDocument) { document in
-            PortableExportPicker(file: document.url) { saved in
-                exportDocument = nil
-                Task { await model.finishExport(document.url, saved: saved) }
-            }
-            .interactiveDismissDisabled()
+        .fileExporter(isPresented: $showingExporter, item: exportDocument,
+                      contentTypes: exportDocument.map { [$0.contentType] } ?? [],
+                      defaultFilename: exportDocument?.url.deletingPathExtension().lastPathComponent) { result in
+            finishExport(result)
+        } onCancellation: {
+            finishExport(nil)
         }
         .alert(model.preview?.kind == .backup ? "替换当前账本？" : "导入账单？", isPresented: $showingConfirmation) {
             if model.preview?.kind == .backup {
@@ -82,11 +84,6 @@ struct PortableDataView: View {
         }
     }
 
-    private struct ExportDocument: Identifiable {
-        let url: URL
-        var id: URL { url }
-    }
-
     private func takePassword(for kind: PortableDataKind) -> String {
         guard kind == .backup else { return "" }
         defer { password = "" }
@@ -101,29 +98,34 @@ struct PortableDataView: View {
     private func startExport(_ kind: PortableDataKind) {
         let secret = takePassword(for: kind)
         Task {
-            if let file = await model.export(kind, password: secret) { exportDocument = ExportDocument(url: file) }
+            guard let file = await model.export(kind, password: secret) else { return }
+            exportDocument = PortableExportDocument(url: file, kind: kind)
+            showingExporter = true
+        }
+    }
+
+    private func finishExport(_ result: Result<URL, Error>?) {
+        guard let document = exportDocument else { return }
+        Task {
+            await model.finishExport(document.url, result: result)
+            exportDocument = nil
         }
     }
 }
 
-private struct PortableExportPicker: UIViewControllerRepresentable {
-    let file: URL
-    let finish: (Bool) -> Void
+private struct PortableExportDocument: Transferable {
+    let url: URL
+    let kind: PortableDataKind
+    private static let backupType = UTType(exportedAs: "com.personal.cost.backup", conformingTo: .data)
 
-    func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
+    var contentType: UTType { kind == .csv ? .commaSeparatedText : Self.backupType }
 
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let finish: (Bool) -> Void
-        init(finish: @escaping (Bool) -> Void) { self.finish = finish }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finish(!urls.isEmpty) }
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(false) }
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .commaSeparatedText) { (document: Self) in
+            SentTransferredFile(document.url)
+        }.exportingCondition { $0.kind == .csv }
+        FileRepresentation(exportedContentType: backupType) { (document: Self) in
+            SentTransferredFile(document.url)
+        }.exportingCondition { $0.kind == .backup }
     }
 }

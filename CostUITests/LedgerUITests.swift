@@ -95,18 +95,30 @@ final class LedgerUITests: XCTestCase {
     }
 
     @MainActor
-    func testPortableDataSettingsExposeCSVAndBackupActions() {
+    func testCSVAndBackupExportsPresentAndCancelTheSystemSaveDialog() {
         let app = launch()
         app.tabBars.buttons["设置"].tap()
         let link = app.buttons["settings.portable"]
         reveal(link, in: app)
         link.tap()
-        XCTAssertTrue(app.buttons["portable.export.csv"].waitForExistence(timeout: 10))
+        let csv = app.buttons["portable.export.csv"]
+        XCTAssertTrue(csv.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["portable.import.csv"].exists)
-        let password = app.secureTextFields["portable.password"]
-        reveal(password, in: app)
-        XCTAssertTrue(password.exists)
-        XCTAssertTrue(app.buttons["portable.export.backup"].exists)
+
+        for export in [csv, app.buttons["portable.export.backup"]] {
+            reveal(export, in: app)
+            export.tap()
+            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["取消", "Cancel"])).firstMatch
+            XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+            cancel.tap()
+            XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: export)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+            XCTAssertFalse(app.staticTexts["portable.status"].exists)
+            XCTAssertFalse(app.alerts["操作失败"].exists)
+        }
+
+        XCTAssertTrue(app.secureTextFields["portable.password"].exists)
         XCTAssertTrue(app.buttons["portable.import.backup"].exists)
     }
 
