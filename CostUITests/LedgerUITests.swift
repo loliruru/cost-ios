@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 final class LedgerUITests: XCTestCase {
@@ -144,9 +145,10 @@ final class LedgerUITests: XCTestCase {
         let importCSV = fresh.buttons["portable.import.csv"]
         XCTAssertTrue(importCSV.waitForExistence(timeout: 10))
         importCSV.tap()
-        let file = fresh.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Cost.csv", "Cost"])).firstMatch
+        let file = fresh.collectionViews["File View"].cells["Cost, csv"].firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 45), fresh.debugDescription)
-        file.tap()
+        // Tap the document thumbnail inside the Files cell.
+        file.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
         XCTAssertTrue(file.waitForNonExistence(timeout: 30), fresh.debugDescription)
 
         let preview = fresh.alerts["导入账单？"]
