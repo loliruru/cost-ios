@@ -1,6 +1,7 @@
 import CoreTransferable
 import Foundation
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct PortableDataView: View {
@@ -8,6 +9,7 @@ struct PortableDataView: View {
     @State private var password = ""
     @State private var importKind = PortableDataKind.csv
     @State private var showingImporter = false
+    @State private var selectedImport: (url: URL, kind: PortableDataKind)?
     @State private var showingConfirmation = false
     @State private var exportDocument: PortableExportDocument?
     @State private var showingExporter = false
@@ -44,14 +46,10 @@ struct PortableDataView: View {
         .disabled(model.busy || exportDocument != nil)
         .navigationTitle("导入与备份")
         .costNavigationChrome()
-        .fileImporter(isPresented: $showingImporter, allowedContentTypes: importKind == .csv ? [.commaSeparatedText] : [.data]) { result in
-            let kind = importKind
-            let secret = takePassword(for: kind)
-            switch result {
-            case .success(let url):
-                Task { showingConfirmation = await model.prepare(url, kind: kind, password: secret) }
-            case .failure(let failure):
-                if (failure as NSError).code != NSUserCancelledError { model.error = "无法打开所选文件。" }
+        .sheet(isPresented: $showingImporter, onDismiss: prepareSelectedImport) {
+            PortableImportPicker(contentTypes: importKind == .csv ? [.commaSeparatedText] : [.data]) { url in
+                selectedImport = url.map { ($0, importKind) }
+                showingImporter = false
             }
         }
         .fileExporter(isPresented: $showingExporter, item: exportDocument,
@@ -94,6 +92,15 @@ struct PortableDataView: View {
         showingImporter = true
     }
 
+    private func prepareSelectedImport() {
+        guard let selection = selectedImport else { return }
+        selectedImport = nil
+        let secret = takePassword(for: selection.kind)
+        Task {
+            showingConfirmation = await model.prepare(selection.url, kind: selection.kind, password: secret)
+        }
+    }
+
     private func startExport(_ kind: PortableDataKind) {
         let secret = takePassword(for: kind)
         Task {
@@ -108,6 +115,42 @@ struct PortableDataView: View {
         Task {
             await model.finishExport(document.url, result: result)
             exportDocument = nil
+        }
+    }
+}
+
+private struct PortableImportPicker: UIViewControllerRepresentable {
+    let contentTypes: [UTType]
+    let onSelection: @MainActor (URL?) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onSelection: onSelection)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: contentTypes, asCopy: true)
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
+
+    @MainActor
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onSelection: @MainActor (URL?) -> Void
+
+        init(onSelection: @escaping @MainActor (URL?) -> Void) {
+            self.onSelection = onSelection
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            onSelection(urls.first)
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            onSelection(nil)
         }
     }
 }

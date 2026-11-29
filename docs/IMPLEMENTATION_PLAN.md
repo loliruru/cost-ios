@@ -137,7 +137,11 @@ Cost CSV 固定编码及 context_json、冲突原子合并；COSTBK01 ZIP/encryp
 
 2026-11-22 用户将 Phase 8 标记为通过并批准 Phase 9。真机 Files 操作与 Android 应用双向互导未测试。
 
-2026-11-29 收到 CSV 和完整备份点击导出时闪退的报告。两项导出改用 SwiftUI 系统保存面板，传递已生成的文件。补充点击导出并取消的 UI 回归用例。Windows 静态检查通过，Xcode 测试与真机保存待验证。
+2026-11-29 收到点击导出 CSV 和完整备份时闪退的报告。两项导出改用 SwiftUI 系统保存面板，由文件传输声明提供带扩展名的文件名。iOS 26.2 回归用例在系统面板分别保存 CSV 和完整备份，并核对 Cost 的成功提示。
+
+Xcode 26.3 / Swift 6.2.4 通过模拟器构建、Swift 测试、导出 UI 回归和未签名设备 Archive。构建源码为 `4bc65894fbaee07fe0e4a4b73ee80350d8a1a38d`。Windows 下载复核为 1.0.2 / build 17 的未签名 arm64 IPA，最低 iOS 18.0，SHA-256 为 `19f03949a775b736fcccceb84b73ceeb4ddfb390d739c50fbf078022a3f813c2`。真机保存待验收。 [通过的 CI](https://github.com/loliruru/cost-ios/actions/runs/46275908446) [未签名 IPA](https://github.com/loliruru/cost-ios/actions/runs/46275908446/artifacts/15318370771)
+
+2026-11-30 收到真机从 LocalSend 点选 CSV 后文件选择器仍停在原处的报告。CSV 和完整备份改用系统复制模式接收文件，选择器关闭后执行预检。原生 UI 回归从系统「文件」选择合成账单 CSV，检查选择器关闭、预览出现并确认导入新账本。Windows 静态检查通过，Xcode 回归和真机从 LocalSend 导入待验证。
 
 ## Phase 9 — Glass 与 UI 精修
 

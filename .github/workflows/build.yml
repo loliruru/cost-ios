@@ -104,7 +104,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee build/logs/tests.log
 
-      - name: Run CSV and backup export UI regression
+      - name: Run Files export and CSV import UI regression
         timeout-minutes: 15
         env:
           SIMULATOR_DESTINATION: ${{ steps.simulator.outputs.destination }}
@@ -117,7 +117,7 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages \
             -disableAutomaticPackageResolution \
             -parallel-testing-enabled NO \
-            -only-testing:CostUITests/LedgerUITests/testCSVAndBackupExportsSaveThroughSystemDialog \
+            -only-testing:CostUITests/LedgerUITests/testFilesDialogsSaveAndImportCSV \
             -resultBundlePath build/results/CostUITests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/logs/ui-tests.log

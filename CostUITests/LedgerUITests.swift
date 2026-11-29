@@ -95,8 +95,17 @@ final class LedgerUITests: XCTestCase {
     }
 
     @MainActor
-    func testCSVAndBackupExportsSaveThroughSystemDialog() {
+    func testFilesDialogsSaveBothFormatsAndImportCSV() {
         let app = launch()
+        app.buttons["ledger.add"].tap()
+        let amount = app.textFields["entry.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        amount.tap()
+        amount.typeText("12.34")
+        app.buttons["entry.save"].tap()
+        let testBill = NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "ledger.row.", "12.34")
+        XCTAssertTrue(app.buttons.matching(testBill).firstMatch.waitForExistence(timeout: 10))
+
         app.tabBars.buttons["设置"].tap()
         let link = app.buttons["settings.portable"]
         reveal(link, in: app)
@@ -123,6 +132,32 @@ final class LedgerUITests: XCTestCase {
 
         XCTAssertTrue(app.secureTextFields["portable.password"].exists)
         XCTAssertTrue(app.buttons["portable.import.backup"].exists)
+
+        // A new UI test launch starts with a fresh ledger. Files retains the saved export.
+        app.terminate()
+        let fresh = launch()
+        XCTAssertFalse(fresh.buttons.matching(testBill).firstMatch.exists)
+        fresh.tabBars.buttons["设置"].tap()
+        let portable = fresh.buttons["settings.portable"]
+        reveal(portable, in: fresh)
+        portable.tap()
+        let importCSV = fresh.buttons["portable.import.csv"]
+        XCTAssertTrue(importCSV.waitForExistence(timeout: 10))
+        importCSV.tap()
+        let file = fresh.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Cost.csv", "Cost"])).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 45), fresh.debugDescription)
+        file.tap()
+        XCTAssertTrue(file.waitForNonExistence(timeout: 30), fresh.debugDescription)
+
+        let preview = fresh.alerts["导入账单？"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 25), fresh.debugDescription)
+        XCTAssertTrue(preview.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "1 笔账单")).firstMatch.exists)
+        preview.buttons["导入"].firstMatch.tap()
+        let imported = fresh.staticTexts["portable.status"]
+        XCTAssertTrue(imported.waitForExistence(timeout: 15), fresh.debugDescription)
+        XCTAssertEqual(imported.label, "已导入 1 笔，跳过 0 笔相同账单。")
+        fresh.tabBars.buttons["账单"].tap()
+        XCTAssertTrue(fresh.buttons.matching(testBill).firstMatch.waitForExistence(timeout: 10))
     }
 
     @MainActor
