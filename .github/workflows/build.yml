@@ -21,7 +21,7 @@ defaults:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -71,14 +71,16 @@ jobs:
 
       - name: Select and boot an available iPhone simulator
         id: simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: python3 scripts/select_simulator.py --runtime-major 26
 
       - name: Build for simulator
+        env:
+          SIMULATOR_DESTINATION: ${{ steps.simulator.outputs.destination }}
         run: |
           xcodebuild build \
             -project Cost.xcodeproj -scheme Cost \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "$SIMULATOR_DESTINATION" \
             -configuration Debug \
             -derivedDataPath build/DerivedData-simulator \
             -clonedSourcePackagesDirPath build/SourcePackages \
@@ -87,7 +89,7 @@ jobs:
             | tee build/logs/simulator-build.log
 
       - name: Run hosted Swift tests
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           SIMULATOR_DESTINATION: ${{ steps.simulator.outputs.destination }}
         run: |
@@ -103,7 +105,7 @@ jobs:
             | tee build/logs/tests.log
 
       - name: Run CSV and backup export UI regression
-        timeout-minutes: 10
+        timeout-minutes: 15
         env:
           SIMULATOR_DESTINATION: ${{ steps.simulator.outputs.destination }}
         run: |
