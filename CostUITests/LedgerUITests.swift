@@ -108,10 +108,13 @@ final class LedgerUITests: XCTestCase {
         for export in [csv, app.buttons["portable.export.backup"]] {
             reveal(export, in: app)
             export.tap()
-            let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["取消", "Cancel"])).firstMatch
-            XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+            let cancel = app.buttons.matching(NSPredicate(
+                format: "identifier == %@ OR label IN %@", "CancelButton", ["取消", "Cancel", "关闭", "Close"]
+            )).firstMatch
+            // Files launches its remote browser on demand and can outlast the usual in-app UI wait.
+            XCTAssertTrue(cancel.waitForExistence(timeout: 45), app.debugDescription)
             cancel.tap()
-            XCTAssertTrue(cancel.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(cancel.waitForNonExistence(timeout: 20))
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: export)
             XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
             XCTAssertFalse(app.staticTexts["portable.status"].exists)
