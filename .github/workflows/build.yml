@@ -109,6 +109,7 @@ jobs:
         env:
           SIMULATOR_DESTINATION: ${{ steps.simulator.outputs.destination }}
         run: |
+          test_method=testFilesDialogsSaveBothFormatsAndImportCSV
           xcodebuild test \
             -project Cost.xcodeproj -scheme CostUITests \
             -destination "$SIMULATOR_DESTINATION" \
@@ -117,10 +118,11 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages \
             -disableAutomaticPackageResolution \
             -parallel-testing-enabled NO \
-            -only-testing:CostUITests/LedgerUITests/testFilesDialogsSaveAndImportCSV \
+            -only-testing:"CostUITests/LedgerUITests/$test_method" \
             -resultBundlePath build/results/CostUITests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee build/logs/ui-tests.log
+          grep -F "Test Case '-[CostUITests.LedgerUITests $test_method]' passed" build/logs/ui-tests.log
 
       - name: Archive for device without signing
         run: |
