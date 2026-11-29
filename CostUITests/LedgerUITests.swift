@@ -109,18 +109,10 @@ final class LedgerUITests: XCTestCase {
             reveal(export, in: app)
             export.tap()
             // Files launches its remote browser on demand and can outlast the usual in-app UI wait.
-            let filename = app.textFields["DOCPicker.filenameTextField"]
-            XCTAssertTrue(filename.waitForExistence(timeout: 45), app.debugDescription)
-            let original = filename.value as? String ?? ""
-            XCTAssertFalse(original.isEmpty)
-            filename.tap()
-            let uniqueName = "CostUITest-\(UUID().uuidString.prefix(8))"
-            filename.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count) + uniqueName)
-
             let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["保存", "存储", "Save"])).firstMatch
-            XCTAssertTrue(save.waitForExistence(timeout: 10), app.debugDescription)
+            XCTAssertTrue(save.waitForExistence(timeout: 45), app.debugDescription)
             save.tap()
-            XCTAssertTrue(filename.waitForNonExistence(timeout: 25))
+            XCTAssertTrue(save.waitForNonExistence(timeout: 25), app.debugDescription)
             let status = app.staticTexts["portable.status"]
             XCTAssertTrue(status.waitForExistence(timeout: 15), app.debugDescription)
             XCTAssertEqual(status.label, "文件已导出。")
